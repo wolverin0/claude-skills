@@ -1,0 +1,1 @@
+{"name":"qa-swarm","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"test":"node --test scripts/qa.test.mjs","qa":"node scripts/qa.mjs","test:browser":"node scripts/integration.mjs"},"devDependencies":{"playwright-core":"1.57.0"}}
