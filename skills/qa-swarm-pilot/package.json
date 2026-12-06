@@ -1,0 +1,13 @@
+{
+  "name": "qa-swarm-pilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "test": "node --test scripts/contract.test.mjs",
+    "pilot": "node scripts/pilot.mjs",
+    "pilot:browser": "node scripts/pilot.mjs --browser"
+  },
+  "devDependencies": {"playwright-core": "1.57.0"}
+}
