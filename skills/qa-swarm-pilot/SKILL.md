@@ -1,6 +1,6 @@
 ---
 name: qa-swarm-pilot
-description: Run the explicit, local synthetic-user QA pilot with healthy and false-save controls, independent read-only reviews, and artifact-backed pass/fail outcomes. Do not use as production QA or a security assessment.
+description: Explicit invocation only. Run the explicit, local synthetic-user QA pilot with healthy and false-save controls, independent read-only reviews, and artifact-backed pass/fail outcomes. Do not use as production QA or a security assessment.
 disable-model-invocation: true
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: qa-swarm
-description: Explicit multi-agent QA of an authorized running web app and its source. Discover live screens, plan and execute real Playwright workflows, verify faults with fresh sessions, and report coverage with evidence. Not a penetration test or production release certification.
+description: Explicit invocation only. Explicit multi-agent QA of an authorized running web app and its source. Discover live screens, plan and execute real Playwright workflows, verify faults with fresh sessions, and report coverage with evidence. Not a penetration test or production release certification.
 disable-model-invocation: true
 ---
 
