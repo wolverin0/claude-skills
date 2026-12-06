@@ -1,20 +1,21 @@
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import {loadPlaywright} from '../../scripts/browser.mjs';
 import { startFixture } from './fixture.mjs';
 import { certify, recordLane, sha, writeNew } from './contract.mjs';
 
 const args = process.argv.slice(2);
 assert.ok(args.length === 0 || (args.length === 1 && args[0] === '--browser'), 'Usage: node scripts/pilot.mjs [--browser]');
 const browserMode = args.includes('--browser');
-const out = resolve(fileURLToPath(new URL('../qa-runs/', import.meta.url)));
+const out = join(tmpdir(), 'qa-runs');
 await mkdir(out,{recursive:true});
 const runRoot = await mkdtemp(join(out,'booking-'));
 console.log('Artifacts: '+runRoot);
 let browser;
 if (browserMode) {
-  const {chromium} = await import('playwright-core');
+  const {chromium} = await loadPlaywright();
   browser = await chromium.launch({headless:true, ...(process.env.QA_CHROMIUM_PATH ?
     {executablePath:process.env.QA_CHROMIUM_PATH} : {})});
 }

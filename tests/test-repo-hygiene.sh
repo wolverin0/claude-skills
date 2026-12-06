@@ -76,7 +76,7 @@ test_slash_commands_resolve() {
     local names=" " token missing=""
     names+=$(grep -h '^name:' $(find skills -name SKILL.md) | sed 's/^name:[[:space:]]*//; s/["'\'']//g' | tr '\n' ' ')
     names+=" $(ls commands | sed 's/\.md$//' | tr '\n' ' ') "
-    for token in $(grep -ohE '(^|[[:space:]`(])/[a-z][a-z0-9-]+' README.md DOCS-MAP.md prompts/*.md commands/*.md \
+    for token in $(sed 's/<!--[^>]*-->//g' README.md DOCS-MAP.md prompts/*.md commands/*.md | grep -oE '(^|[[:space:]`(])/[a-z][a-z0-9-]+' \
                    | sed 's/^[^/]*\///' | sort -u); do
         [[ "$names" == *" $token "* || "$not_shipped" == *" $token "* ]] || missing+=" /$token"
     done

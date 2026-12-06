@@ -32,3 +32,4 @@ project-doctor                   # now phase 1 of project-health
 feature-validation               # use validation (skills/validation/SKILL.md)
 # Merged into validation standard mode (light/dark x viewports, batched review), 2026-11-25 (T-2794)
 visual-route-sweep               # now validation --mode standard (skills/validation/SKILL.md)
+qa-swarm-pilot                   # booking fixture now ships inside qa-swarm/test/pilot

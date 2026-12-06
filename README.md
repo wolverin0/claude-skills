@@ -1,5 +1,8 @@
 # Claude Skills
 
+<!-- doc-head: Catalog, installation profiles and verification for the maintained skills. -->
+<!-- /doc-head -->
+
 Reusable agent skills, references, scripts, and assets for Claude Code, Codex,
 and related CLI-based development workflows.
 
@@ -35,6 +38,7 @@ Copy-paste prompts for each `battle-test` mode and its sibling skills (derived f
 | Skill | What it does |
 |---|---|
 | `battle-test` | Fail-closed end-to-end hardening cycle: static audit → exhaustive real-browser validation → semantic screenshot review → multi-role/security/visual-regression probes → isolated remediation → re-verification. `--quick` exists but can never emit a battle-tested verdict. `--ux` curates only UX/UI with its own verdict (see [battle-test `--ux` mode](#battle-test---ux-mode)). |
+| `qa-swarm` | Explicit source mapping, scoped Playwright lanes and fresh verifier replay. The ship profile includes the skill. See [setup and CLI](skills/qa-swarm/RUN.md) for login, imports, report output and the bundled pilot. |
 | `quality-loop` | Self-verifying hardening and quality-sweep loop in an isolated git worktree: works an AUTO list in a fixed order (security → prod-readiness → deps/CVEs → tests/coverage → dead-code → perf → a11y → ux → docs), gates every commit on lint/types/tests/build, and queues operator-only items as GATED. Standalone it pushes verified batches to `main`; `--staged` commits only and leaves the push to the parent (this is how `battle-test` uses it). |
 | `product-ux-audit` | Task-centered UX audit: user journeys, duplicated actions, avoidable steps, container choice (modal, side panel, dedicated page), forms, error handling and notification policy for operational products (ERP, CRM, dashboards). Prepares before/after visual comparisons with selectable recommendations and keeps interaction decisions in `DESIGN.md`. |
 | `validation` | Evidence-based browser validation: route/element/flow/API inventory, screenshots, console+network checks, resumable state, redaction, auditable HTML report. Modes: smoke / standard / exhaustive. |

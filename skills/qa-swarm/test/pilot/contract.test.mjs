@@ -63,12 +63,20 @@ test('browser receipt stays bound to its captured screenshot',async t=>{
   await assert.rejects(certify(root,browserRun),/Screenshot altered/);
 });
 test('two requests competing for the only seat do not both succeed on the healthy fixture',async t=>{
-  const f=await startFixture('healthy');
-  t.after(()=>f.close());
-  const requests=['writer','reviewer'].map(actor=>fetch(f.url+'/api/reserve',{
-    method:'POST', headers:{'x-fixture-actor':actor}
-  }));
-  const both=await Promise.all(requests);
-  assert.deepEqual(both.map(r=>r.status).sort(),[201,409]);
+  let claim, release;
+  const claimed = new Promise(done => { claim = done; });
+  const gate = new Promise(done => { release = done; });
+  const f = await startFixture('healthy', async () => { claim(); await gate; });
+  t.after(() => f.close());
+  const reserve = actor => fetch(f.url+'/api/reserve', {
+    method:'POST', headers:{'x-fixture-actor':actor}, signal:AbortSignal.timeout(4000)
+  });
+  const first = reserve('writer');
+  try {
+    await claimed;
+    // The writer holds the only seat and has not committed yet.
+    assert.equal((await reserve('reviewer')).status,409);
+  } finally { release(); }
+  assert.equal((await first).status,201);
   assert.equal((await (await fetch(f.url+'/api/seats?actor=reviewer')).json()).booked,1);
 });

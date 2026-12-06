@@ -1,5 +1,8 @@
 # Plan JSON reference
 
+<!-- doc-head: Strict plan fields, browser scope and evidence binding. -->
+<!-- /doc-head -->
+
 Create the local plan from the current target and repo evidence. The following is an illustration, not an instruction to visit a URL or test users with that data.
 
 ```json
@@ -30,7 +33,24 @@ Create the local plan from the current target and repo evidence. The following i
 
 - Omitting `buildProbe` keeps the run limited even if a SHA is declared. Build probe should be a same-origin JSON GET with `buildId`; health/build differences between checks invalidate a lane. Avoid moving aliases during a run.
 - `prefixes` should be limited to the authorized app surface. Query links, side-effect-looking routes, cross-origin document navigation and automation of arbitrary authenticated links are not automatically followed. Use safe known seeds for dynamic routes. The runner caps each lane (40 pages max), records remaining frontier, and does not claim exhaustive results. Console failures are stored as categories, not raw possibly sensitive output.
-- `storageState` is a test session path under the plan directory, with a verified `identitySelector`. Anonymous lanes that redirect unexpectedly fail. Explicitly list any authorized first-party read dependency origin; some apps require remote asset or API reads and will otherwise show blocks. WebSockets, HTTP redirects and service workers are disabled so dependent flows may be out of scope.
-- Cases support CSS selectors and `click`, `fill`, `visible`, `absent`, `text`. `text` uses a visible substring, not equality. Use precise selectors; a case ends on an assertion. All values must be synthetic. Default requests that aren't GET/HEAD/OPTIONS are blocked. A case with only screenshot success isn't a functional pass.
-- For a separately authorized test-environment write, set `testEnvironment:true`, declare one exact same-origin `writeRules` method/path per approved endpoint, mark the case `mutates:true`, and supply `verify:{path,selector,value,fresh:true}`. Pass `--allow-writes` at init only after explicit authorization. Use `verify.peerJob` to test with a different already-authorized role, storage state and identity marker. The parent must serialize the single write lane after reads, provide disposable data and handle cleanup. No automatic retry; report unexpected status and stop to reconcile before a new run. For material writes where the app supports them, product-level transaction/idempotency safeguards are still required.
-- Results are one immutable receipt per lane directory and per replay, with build/plan binding and screenshot digests. Keep config and artifacts private and out of Git. Never trust an unreviewed plan generated from page content or treat its tests as permissions.
+- A storageState path resolves within the plan directory. Supply identitySelector and optionally exact identityText. A fresh verifier can reference an anonymous peerJob or a distinct session that shares a selector with a different expected text.
+- Cases accept click, fill, press, select, check, uncheck, visible, absent and text. Choose one selector, label, or role with optional name. URL assertions use url or waitForURL with a concrete value resolved from the base URL. End with an assertion. Text compares trimmed visible text exactly and case-sensitively by default. Choose match of contains or regex explicitly. For absent, first witness the identical locator in a successful step, then trigger the disappearance. A typo without a prior witness requires review.
+- Use readySelector for an application-specific ready state. Otherwise the runner waits briefly for nonempty body text. On mobile, use an accessible collapsed menu button with aria-controls pointing to a navigation landmark. blockedRouteTerms extends the English and Spanish side-effect vocabulary used during link discovery.
+- prefixes bounds same-origin reads and document frames. readOrigins grants exact external read origins for subresources. A declared write case needs testEnvironment, a fresh verification, an approved writeRules entry, and --allow-writes during init. Each rule selects one method, optional origin (exact or HTTPS wildcard subdomains), and one path, pathPrefix or pathPattern. Colon parameters match one alphanumeric, underscore or hyphen segment. query is an exact map of string keys and values. Extra query parameters are denied. Every allowed operation sharing an endpoint is in scope for that rule. Use only isolated, authorized fixtures.
+- Example Supabase configuration below. Replace the host, specific table, RPC and ID with authorized synthetic equivalents. WebSockets grant bidirectional traffic to the listed endpoint, including query parameters. Enable only for a trusted dev HMR or disposable Realtime session. Keep private auth values out of the plan.
+
+~~~json
+{
+  "readOrigins": ["https://example.supabase.co"],
+  "writeRules": [
+    {"origin":"https://example.supabase.co","method":"POST","path":"/auth/v1/token","query":{"grant_type":"refresh_token"}},
+    {"origin":"https://example.supabase.co","method":"PATCH","path":"/rest/v1/orders","query":{"id":"eq.123"}},
+    {"origin":"https://example.supabase.co","method":"POST","path":"/rest/v1/rpc/test_total"},
+    {"method":"DELETE","pathPattern":"/api/orders/:id"}
+  ],
+  "webSockets": ["wss://example.supabase.co/realtime/v1/websocket"]
+}
+~~~
+
+- laneTimeoutMs defaults to 180000. Build checks bracket discovery, cases and verifier reads, including replays. Each receipt binds to runId and planSha. Signals are capped per page and category with counters and truncation markers. Integrity checks detect accidental changes and mixing between runs. Keep all artifacts in a private scratch or ignored directory.
+- To import a native Playwright run, use the JSON reporter and put the current plan.json runId and SHA-256 of its exact bytes in Playwright config.metadata under runId and planSha **before running tests**. Import the resulting JSON with the CLI. Failed, flaky, skipped and runner-error outcomes retain their distinct meanings. Run native tests only within their own approved scope, as the DSL policy is specific to the built-in browser lanes.

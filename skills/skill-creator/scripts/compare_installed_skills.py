@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -35,10 +36,19 @@ def file_digest(path: Path) -> str:
     return h.hexdigest()
 
 
+def source_files(root: Path):
+    for directory, children, files in os.walk(root):
+        children[:] = [name for name in children if name not in {
+            ".git", "__pycache__", ".pytest_cache", "node_modules", "qa-runs", ".qa-runs"
+        }]
+        for name in files:
+            yield Path(directory) / name
+
+
 def skill_digest(skill_dir: Path) -> str:
     h = hashlib.sha256()
-    for path in sorted(p for p in skill_dir.rglob("*") if p.is_file()):
-        if any(part in {".git", "__pycache__", ".pytest_cache"} for part in path.parts):
+    for path in sorted(source_files(skill_dir)):
+        if not path.is_file():
             continue
         rel = path.relative_to(skill_dir).as_posix()
         h.update(rel.encode("utf-8"))
@@ -51,7 +61,9 @@ def skill_digest(skill_dir: Path) -> str:
 def discover_repo_skills(repo_root: Path) -> dict[str, Skill]:
     skills_root = repo_root / "skills"
     found: dict[str, Skill] = {}
-    for marker in skills_root.rglob("SKILL.md"):
+    for marker in source_files(skills_root):
+        if marker.name != 'SKILL.md':
+            continue
         skill_dir = marker.parent
         name = skill_dir.name
         found[name] = Skill(name=name, path=skill_dir, digest=skill_digest(skill_dir))

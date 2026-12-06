@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "mode": {
+      "enum": [
+        "native",
+        "serial"
+      ]
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "enum": [
+              "source-mapper",
+              "browser-explorer",
+              "verifier"
+            ]
+          },
+          "lane": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "launched",
+              "completed",
+              "blocked"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "visualReview": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "lane": {
+            "type": "string",
+            "minLength": 1
+          },
+          "screenshot": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reviewer": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observation": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "lane",
+          "screenshot",
+          "reviewer",
+          "observation"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "runId",
+    "mode",
+    "agents",
+    "visualReview"
+  ],
+  "additionalProperties": false
+}

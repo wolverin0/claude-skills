@@ -1,2 +1,6 @@
+interface:
+  display_name: "QA Swarm"
+  short_description: "Independent browser lanes and scoped QA evidence"
+  default_prompt: "Use $qa-swarm to map the authorized app, run browser jobs and independently verify findings."
 policy:
   allow_implicit_invocation: false

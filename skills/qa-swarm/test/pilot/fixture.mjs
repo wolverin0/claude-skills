@@ -35,12 +35,13 @@ reserve.onclick=async()=>{
 refresh();
 </script></html>`;
 
-export async function startFixture(variant) {
+export async function startFixture(variant, afterClaim = () => new Promise(done => setImmediate(done))) {
   if (!['healthy', 'faulty'].includes(variant)) throw new Error('Invalid fixture variant');
   const buildId = revision + ':' + variant;
   const fixtureId = randomUUID();
   let booked = 0;
-  const server = createServer((req, res) => {
+  let reserving = false;
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
     const actor = req.headers['x-fixture-actor'] ?? url.searchParams.get('actor');
     const send = (status, body) => {
@@ -55,8 +56,11 @@ export async function startFixture(variant) {
     }
     if (req.method === 'GET' && url.pathname === '/api/seats') return send(200, {actor, booked});
     if (req.method === 'POST' && url.pathname === '/api/reserve') {
-      if (booked >= 1) return send(409, {actor});
+      if (booked >= 1 || reserving) return send(409, {actor});
+      reserving = true;
+      await afterClaim();
       if (variant === 'healthy') booked += 1;
+      reserving = false;
       return send(201, {actor});
     }
     return send(404, {error:'Not found'});

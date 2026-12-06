@@ -225,13 +225,41 @@ PYEOF
     pass
 }
 
+test_generated_artifacts_excluded() {
+    echo -n "Test 10: Build dependencies and private run output excluded from skills... "
+    "$PY" -I - "$M" <<'PYEOF' || { fail "generated content leaked"; return 1; }
+import shutil, sys, tempfile, zipfile
+from pathlib import Path
+sys.path.insert(0, str(Path("tools").resolve()))
+from install_skills import IGNORE, discover_repo_skills, skill_digest
+from package_skill import package_skill
+with tempfile.TemporaryDirectory(dir=sys.argv[1]) as directory:
+    repo = Path(directory)
+    skill = repo / "skills" / "sample"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: sample\ndescription: A synthetic packaging fixture.\n---\n# Sample\n")
+    clean = skill_digest(skill)
+    for folder in ("node_modules", "qa-runs"):
+        (skill / folder / "nested").mkdir(parents=True)
+        (skill / folder / "nested" / "SKILL.md").write_text("private fixture")
+    assert set(discover_repo_skills(repo)) == {"sample"}
+    assert clean == skill_digest(skill)
+    shutil.copytree(skill, repo / "copy", ignore=IGNORE)
+    assert sorted(p.name for p in (repo / "copy").iterdir()) == ["SKILL.md"]
+    package = package_skill(skill, repo)
+    with zipfile.ZipFile(package) as archive:
+        assert archive.namelist() == ["sample/SKILL.md"]
+PYEOF
+    pass
+}
+
 echo ""
 echo "Running Installer Tests"
 echo "=================================="
 echo ""
 total=0; passed=0
 for t in test_dry_run_writes_nothing test_install_then_same test_update_backs_up_outside_root \
-         test_prune_dry_run test_prune_needs_yes_and_moves test_profiles_valid test_exclude test_manifest_guard test_real_manifest_agrees; do
+         test_prune_dry_run test_prune_needs_yes_and_moves test_profiles_valid test_exclude test_manifest_guard test_real_manifest_agrees test_generated_artifacts_excluded; do
     total=$((total + 1))
     if $t; then passed=$((passed + 1)); fi
 done

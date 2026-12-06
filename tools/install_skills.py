@@ -44,13 +44,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "skills" / "skill-creator" / "scripts"))
-from compare_installed_skills import discover_repo_skills, skill_digest  # noqa: E402
+from compare_installed_skills import discover_repo_skills, skill_digest, source_files  # noqa: E402
 
 PROVIDERS = {"claude": ".claude", "codex": ".codex"}
 SCAN_HOMES = (".claude", ".codex", ".agents")   # every skill root a provider reads
 NESTED_ORPHAN_DIRS = ("_backup_sync", "_archive")
 DEFAULT_MANIFEST = REPO.parent / "wezbridge" / "config" / "skills-manifest.json"
-IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache")
+IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", "node_modules", "qa-runs", ".qa-runs")
 
 
 def load_profiles() -> dict:
@@ -112,8 +112,8 @@ def installed_only(src: Path, dest: Path) -> list[str]:
     """Files present in the installed folder but not in the repo copy (lost from the live skill on update)."""
     if not (src.is_dir() and dest.is_dir()) or dest.is_symlink():
         return []
-    rel = lambda root: {p.relative_to(root).as_posix() for p in root.rglob("*")
-                        if p.is_file() and "__pycache__" not in p.parts}
+    rel = lambda root: {p.relative_to(root).as_posix() for p in source_files(root)
+                        if p.is_file()}
     return sorted(rel(dest) - rel(src))
 
 

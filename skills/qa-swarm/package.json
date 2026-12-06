@@ -1,1 +1,18 @@
-{"name":"qa-swarm","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"test":"node --test scripts/qa.test.mjs","qa":"node scripts/qa.mjs","test:browser":"node scripts/integration.mjs"},"devDependencies":{"playwright-core":"1.57.0"}}
+{
+  "name": "qa-swarm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test scripts/qa.test.mjs scripts/adversarial.test.mjs test/pilot/contract.test.mjs",
+    "qa": "node scripts/qa.mjs",
+    "test:browser": "node scripts/integration.mjs && node scripts/browser-contract.mjs",
+    "test:pilot": "node test/pilot/pilot.mjs && node test/pilot/pilot.mjs --browser"
+  },
+  "devDependencies": {
+    "playwright-core": "1.57.0"
+  }
+}

@@ -46,6 +46,15 @@ jobs:
       - name: Validation contract (node --test)
         run: node --test skills/validation/scripts/validation-contract.test.js
 
+      - name: QA swarm unit, adversarial browser and booking pilot
+        working-directory: skills/qa-swarm
+        run: |
+          npm ci
+          npx --no-install playwright-core install --with-deps chromium
+          npm test
+          xvfb-run -a npm run test:browser
+          npm run test:pilot
+
       - name: git diff --check on the changed range
         env:
           BASE_REF: ${{ github.base_ref }}

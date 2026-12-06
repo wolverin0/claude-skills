@@ -48,7 +48,7 @@ try{
   const png=join(run,'mobile','page-1.png');
   await writeFile(png,Buffer.concat([await readFile(png),Buffer.from('tampered')]));
   assert.equal((await report(run)).verdict,'incomplete');
-  console.log('Browser integration passed: dynamic discovery, two parallel browser lanes, modal assertion, independent failing replay, duplicate-writer and tamper checks.');
+  console.log('Browser integration passed: dynamic discovery, two parallel browser lanes, modal assertion, independent failing replay, duplicate-writer and run integrity checks.');
 }finally{
   await new Promise(done=>server.close(done));
   await rm(root,{recursive:true,force:true});

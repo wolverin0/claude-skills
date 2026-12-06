@@ -17,7 +17,7 @@ from pathlib import Path
 # Import validation from same directory
 from quick_validate import validate_skill
 
-EXCLUDED_DIRS = {'.git', '__pycache__', '.pytest_cache'}
+EXCLUDED_DIRS = {'.git', '__pycache__', '.pytest_cache', 'node_modules', 'qa-runs', '.qa-runs'}
 EXCLUDED_SUFFIXES = {'.pyc', '.pyo'}
 
 

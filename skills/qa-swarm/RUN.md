@@ -1,33 +1,37 @@
 # Run QA Swarm
 
-Open Codex or Claude Code in an app checkout. The skill may reside in a separate checkout. If not registered in your CLI's skills directory, explicitly point the agent at its SKILL.md:
+<!-- doc-head: Node setup, CLI invocation and verification -->
+Requires Node 20+ and Chromium. Use a private run directory and synthetic accounts.
+<!-- /doc-head -->
 
-> Leé /ruta/claude-skills/skills/qa-swarm/SKILL.md. Ejecutá el workflow completo sobre este repo y mi preview autorizado en http://localhost:3000. Usá subagentes nativos para mapear el código, explorar la app y verificar hallazgos. Primero en lectura sin escrituras. Armá vos el plan y corré las pruebas; no me des solo una lista de comandos.
+Invoke $qa-swarm in Codex or /qa-swarm in Claude Code with the authorized checkout, preview and scope. Read references/plan.md before enabling writes.
 
-If registered, invoke `/qa-swarm` in Claude Code or `$qa-swarm` in Codex with the same target and scope. Setup is local to this skill, not a global install:
+From the skill directory, install the version pinned in the included package-lock.json and run the local suites.
 
-```text
-cd skills/qa-swarm
+~~~sh
 npm ci
 npx --no-install playwright-core install chromium
 npm test
 npm run test:browser
-```
+npm run test:pilot
+~~~
 
-The integration test is self-contained. The actual skill audits your chosen app, not that integration fixture. You can use a compatible preinstalled Chromium with `QA_CHROMIUM_PATH`. In PowerShell set it with `$env:QA_CHROMIUM_PATH = 'C:\path\to\chrome.exe'`.
+The browser suite includes a synthetic headed login. On a headless Linux host run it with xvfb-run -a npm run test:browser.
 
-## What happens during a real run
+For a copied skill, the runner also resolves playwright-core or playwright from the current app checkout. To keep dependencies entirely outside the skill, install playwright-core@1.57.0 in a separate npm prefix, set QA_PLAYWRIGHT_ROOT to that prefix and QA_CHROMIUM_PATH to a compatible Chromium executable. The pilot stores both synthetic controls under the system temporary directory.
 
-The agent writes a plan, runs `init`, and assigns independent jobs to native subagents. Each browser job visits routes, follows in-scope links, snapshots visible UI, takes screenshots and executes declarative flow assertions. The verifier repeats qualifying non-mutating failures in a fresh browser instance. The parent produces the consolidated result. This all happens in the invocation; no additional code implementing the workflow is needed. Protected apps still require legitimate test sessions; domain-specific expected behavior needs evidence or a user decision.
+~~~sh
+node scripts/qa.mjs login http://localhost:3000 private/test-session.json
+node scripts/qa.mjs init plan.json /private/run-001
+node scripts/qa.mjs run /private/run-001 desktop
+node scripts/qa.mjs replay /private/run-001 desktop case-id
+node scripts/qa.mjs import /private/run-001 playwright-results.json
+node scripts/qa.mjs report /private/run-001 /private/report.json
+node scripts/qa.mjs report /private/run-001 /private/summary.md
+~~~
 
-## Manual runner (optional)
+Login is interactive in a headed browser. Create the private parent directory first. The file contains reusable credentials and may include PII. Keep it outside Git or under an ignored path and pass only its relative path to the plan.
 
-```text
-node scripts/qa.mjs init /path/to/plan.json /path/to/run-001
-node scripts/qa.mjs run /path/to/run-001 mobile
-node scripts/qa.mjs run /path/to/run-001 desktop
-node scripts/qa.mjs replay /path/to/run-001 desktop case-id
-node scripts/qa.mjs report /path/to/run-001 /path/to/report.json
-```
+For a failed discovery page, replay its report-provided replayId (for example @page-1) in place of case-id. The replay uses one read-only seed and a fresh browser.
 
-Use a fresh run path each time. Existing lane directories cannot be overwritten. Exit 1 from report means at least one finding; exit 2 means incomplete or invalid. Exit 0 can still mean limited coverage: read `verdict`, `open`, `issues` and `missing`. Paths, screenshots and traces may contain test data; keep them local. The runner is browser-level scope enforcement, not an OS sandbox or application security certificate.
+Use a fresh directory per run and a separate file per report. Exit 1 means findings and exit 2 means incomplete or invalid. Exit 0 includes limited coverage. Read open items, missing routes, agent completion and the visual review alongside the verdict. A source or build hash detects accidental mixups only. A local writer with access to all artifacts can fabricate them.
