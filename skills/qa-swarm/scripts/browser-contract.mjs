@@ -414,3 +414,173 @@ test('case build change aborts remaining cases even when the DOM assertion passe
   assert.equal(summary.verdict, 'incomplete');
   assert.equal(summary.inventory[1].status, 'pending');
 });
+
+test('lazy spinner settles automatically while stuck spinner flags loadingShell', async (t) => {
+  const f = await fixture(t, (req, res, send) => {
+    if (req.url === '/app/stuck') return send(html + '<div id=root>Cargando tienda...</div>');
+    return send(
+      html +
+        '<div id=root>Cargando...</div><script>setTimeout(()=>{root.innerHTML="<main>Loaded Store</main>"},400)</script>',
+    );
+  });
+  await f.prepare(
+    [
+      {
+        id: 'lazy',
+        viewport: 'desktop',
+        seeds: ['/app'],
+        cases: [scenario('settled', '/app', [exact('Loaded Store')])],
+      },
+      {
+        id: 'stuck',
+        viewport: 'desktop',
+        seeds: ['/app/stuck'],
+        cases: [],
+      },
+    ],
+    { settleTimeoutMs: 1200 },
+  );
+  const lazyRec = await runJob(f.dir, 'lazy');
+  assert.equal(lazyRec.pages[0].status, 'observed');
+  assert.equal(Boolean(lazyRec.pages[0].loadingShell), false);
+  assert.equal(lazyRec.cases[0].status, 'passed');
+
+  const rootStuck = await mkdtemp(join(tmpdir(), 'qa-stuck-'));
+  t.after(() => rm(rootStuck, { recursive: true, force: true }));
+  const stuckCfg = join(rootStuck, 'plan.json');
+  const stuckDir = join(rootStuck, 'run');
+  await writeFile(
+    stuckCfg,
+    JSON.stringify({
+      baseUrl: f.baseUrl,
+      prefixes: ['/app'],
+      buildId: 'A',
+      buildProbe: '/app/build',
+      settleTimeoutMs: 300,
+      codeRoutes: [{ path: '/app/stuck', source: 'fixture' }],
+      jobs: [{ id: 'stuck', viewport: 'desktop', seeds: ['/app/stuck'], cases: [] }],
+    }),
+  );
+  await init(stuckCfg, stuckDir);
+  const stuckRec = await runJob(stuckDir, 'stuck');
+  assert.equal(stuckRec.pages[0].loadingShell, true);
+  const rep = await report(stuckDir);
+  assert.equal(rep.advisory.some((a) => a.category === 'loading'), true);
+  assert.equal(rep.open.some((o) => o.includes('loading spinner')), true);
+});
+
+test('ignoreBlockedOrigins aborts external POST telemetry without marking required while keeping unlisted external POST required', async (t) => {
+  const extHits = [];
+  const extServer = createServer((req, res) => {
+    extHits.push([req.method, req.url]);
+    res.writeHead(200);
+    res.end('ok');
+  });
+  extServer.listen(0, '127.0.0.1');
+  await once(extServer, 'listening');
+  t.after(() => {
+    extServer.closeAllConnections();
+    extServer.close();
+  });
+  const extOrigin = 'http://127.0.0.1:' + extServer.address().port;
+
+  const f = await fixture(t, (req, res, send) => {
+    if (req.url === '/app/unlisted') {
+      return send(
+        html + '<main>Unlisted</main><script>fetch("http://127.0.0.1:1/beacon",{method:"POST"}).catch(()=>{})</script>',
+      );
+    }
+    return send(
+      html +
+        '<main>OK</main><script>fetch("' +
+        extOrigin +
+        '/envelope/",{method:"POST",body:"x"}).catch(()=>{})</script>',
+    );
+  });
+  await f.prepare(
+    [
+      {
+        id: 'ok',
+        viewport: 'desktop',
+        seeds: ['/app'],
+        cases: [scenario('home', '/app', [exact('OK')])],
+      },
+      {
+        id: 'fail',
+        viewport: 'desktop',
+        seeds: ['/app/unlisted'],
+        cases: [],
+      },
+    ],
+    {
+      ignoreBlockedOrigins: [extOrigin],
+      codeRoutes: [{ path: '/app/', source: 'fixture' }, { path: '/app/unlisted', source: 'fixture' }],
+    },
+  );
+  const okRec = await runJob(f.dir, 'ok');
+  assert.equal(extHits.length, 0);
+  assert.equal(okRec.pages[0].status, 'observed');
+  assert.equal(okRec.pages[0].signals.blocked[0].required, false);
+  assert.equal(okRec.cases[0].status, 'passed');
+
+  const failRec = await runJob(f.dir, 'fail');
+  assert.equal(failRec.pages[0].status, 'needs-review');
+  assert.equal(failRec.pages[0].signals.blocked[0].required, true);
+});
+
+test('buildProbeField and buildHeader read flexible build identity and detect drift', async (t) => {
+  let metaVal = 'M1';
+  let hdrVal = 'H1';
+  const f = await fixture(t, (req, res, send) => {
+    if (req.url === '/app/meta') {
+      return send(JSON.stringify({ meta: { sha: metaVal } }), 200, { 'content-type': 'application/json' });
+    }
+    if (req.url === '/app/hdr') {
+      return send('ok', 200, { 'content-type': 'text/plain', 'x-build-id': hdrVal });
+    }
+    return send(html + '<main>Flexible</main>');
+  });
+
+  const rootMeta = await mkdtemp(join(tmpdir(), 'qa-meta-'));
+  t.after(() => rm(rootMeta, { recursive: true, force: true }));
+  const metaCfg = join(rootMeta, 'plan.json');
+  const metaDir = join(rootMeta, 'run');
+  await writeFile(
+    metaCfg,
+    JSON.stringify({
+      baseUrl: f.baseUrl,
+      prefixes: ['/app'],
+      buildProbe: '/app/meta',
+      buildProbeField: 'meta.sha',
+      buildId: 'M1',
+      jobs: [{ id: 'd', viewport: 'desktop', cases: [scenario('c', '/app', [exact('Flexible')])] }],
+    }),
+  );
+  await init(metaCfg, metaDir);
+  const rMeta = await runJob(metaDir, 'd');
+  assert.equal(rMeta.cases[0].status, 'passed');
+  assert.equal(rMeta.cases[0].builds[0].observed, 'M1');
+
+  const rootHdr = await mkdtemp(join(tmpdir(), 'qa-hdr-'));
+  t.after(() => rm(rootHdr, { recursive: true, force: true }));
+  const hdrCfg = join(rootHdr, 'plan.json');
+  const hdrDir = join(rootHdr, 'run');
+  await writeFile(
+    hdrCfg,
+    JSON.stringify({
+      baseUrl: f.baseUrl,
+      prefixes: ['/app'],
+      buildProbe: '/app/hdr',
+      buildHeader: 'x-build-id',
+      buildId: 'H1',
+      jobs: [{ id: 'd', viewport: 'desktop', cases: [scenario('c', '/app', [exact('Flexible')])] }],
+    }),
+  );
+  await init(hdrCfg, hdrDir);
+  const rHdr = await runJob(hdrDir, 'd');
+  assert.equal(rHdr.cases[0].status, 'passed');
+  hdrVal = 'H2';
+  const rDrift = await runJob(hdrDir, 'd', 'c');
+  assert.equal(rDrift.cases[0].status, 'invalidated');
+  assert.equal(rDrift.cases[0].problem.errorKind, 'build-changed');
+});

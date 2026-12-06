@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdir, realpath } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { id, array, str, url, scoped, prefix, json, saveNew, encode, engines } from './common.mjs';
-import { fields, writeRule } from './policy.mjs';
+import { fields, writeRule, originRule, matchesOrigin } from './policy.mjs';
 
 function boolean(object, key) {
   if (!(key in object)) return false;
@@ -90,8 +90,13 @@ export function normalizePlan(raw, allowWrites = false) {
     'sourceSha',
     'buildId',
     'buildProbe',
+    'buildProbeField',
+    'buildHeader',
     'readySelector',
+    'readyTextNot',
+    'settleTimeoutMs',
     'readOrigins',
+    'ignoreBlockedOrigins',
     'testEnvironment',
     'writeRules',
     'codeRoutes',
@@ -113,7 +118,11 @@ export function normalizePlan(raw, allowWrites = false) {
     sourceSha: optional(raw, 'sourceSha'),
     buildId: optional(raw, 'buildId'),
     buildProbe: 'buildProbe' in raw ? route(raw.buildProbe) : null,
+    buildProbeField: optional(raw, 'buildProbeField'),
+    buildHeader: optional(raw, 'buildHeader'),
     readySelector: optional(raw, 'readySelector'),
+    readyTextNot: optional(raw, 'readyTextNot'),
+    settleTimeoutMs: integer('settleTimeoutMs' in raw ? raw.settleTimeoutMs : 4000, 0, 15000),
     blockedRouteTerms: list(raw, 'blockedRouteTerms', 100).map((term) => str(term)),
     notes: list(raw, 'notes', 100).map((note) => str(note, 1000)),
     laneTimeoutMs: integer('laneTimeoutMs' in raw ? raw.laneTimeoutMs : 180000, 1000, 1800000),
@@ -121,6 +130,11 @@ export function normalizePlan(raw, allowWrites = false) {
       const origin = url(str(value)).origin;
       assert.equal(value.replace(/\/$/, ''), origin, 'Expected origin');
       return origin;
+    }),
+    ignoreBlockedOrigins: list(raw, 'ignoreBlockedOrigins', 12).map((value) => {
+      const rule = originRule(str(value));
+      assert.ok(!matchesOrigin(url(baseUrl).origin, rule), 'Cannot ignore same-origin blocks');
+      return rule;
     }),
     webSockets: list(raw, 'webSockets', 12).map((value) => {
       const endpoint = new URL(str(value));
@@ -139,6 +153,19 @@ export function normalizePlan(raw, allowWrites = false) {
       return { path: prefix(item.path), source: str(item.source) };
     }),
   };
+  if (plan.readyTextNot) new RegExp(plan.readyTextNot, 'i');
+  if (plan.buildProbeField) {
+    assert.ok(/^[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]+){0,5}$/.test(plan.buildProbeField), 'Invalid buildProbeField');
+    assert.ok(
+      !plan.buildProbeField.split('.').some((s) => ['__proto__', 'constructor', 'prototype'].includes(s)),
+      'Unsafe buildProbeField',
+    );
+  }
+  if (plan.buildHeader) assert.ok(/^[a-zA-Z0-9-]{1,64}$/.test(plan.buildHeader), 'Invalid buildHeader');
+  assert.ok(!(plan.buildProbeField && plan.buildHeader), 'Choose buildProbeField or buildHeader, not both');
+  if (plan.buildProbeField || plan.buildHeader) {
+    assert.ok(plan.buildProbe, 'buildProbeField/buildHeader requires buildProbe');
+  }
   if (plan.buildProbe) assert.ok(plan.buildId, 'buildProbe requires buildId');
   assert.ok(!allowWrites || plan.testEnvironment, 'Writes require a test environment');
   const rules = list(raw, 'writeRules', 25);

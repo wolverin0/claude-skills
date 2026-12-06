@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { resolve, join } from 'node:path';
 import { lstat, realpath } from 'node:fs/promises';
 import { digest, engines, within, url } from './common.mjs';
-import { permits, redirectMethod } from './policy.mjs';
+import { permits, redirectMethod, matchesOrigin } from './policy.mjs';
 
 export function loadPlaywright() {
   for (const root of [process.env.QA_PLAYWRIGHT_ROOT, process.cwd()]
@@ -228,14 +228,28 @@ export async function browserContext(browser, job, plan, allowMutation) {
       if (allowed) return route.continue();
     }
     denied.add(req);
+    const reqOrigin = (() => {
+      try {
+        return new URL(req.url()).origin;
+      } catch {
+        return null;
+      }
+    })();
+    const baseOrigin = url(plan.baseUrl).origin;
+    const ignoredExternal =
+      !document &&
+      Boolean(reqOrigin) &&
+      reqOrigin !== baseOrigin &&
+      (plan.ignoreBlockedOrigins || []).some((rule) => matchesOrigin(reqOrigin, rule));
     block(
       state,
       req.method(),
       req.url(),
       req.resourceType(),
-      document ||
-        new URL(req.url()).origin === url(plan.baseUrl).origin ||
-        !['GET', 'HEAD', 'OPTIONS'].includes(req.method()),
+      !ignoredExternal &&
+        (document ||
+          reqOrigin === baseOrigin ||
+          !['GET', 'HEAD', 'OPTIONS'].includes(req.method())),
     );
     return route.abort('blockedbyclient');
   });

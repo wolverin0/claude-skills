@@ -6,7 +6,7 @@ export function fields(object, names) {
   for (const key of Object.keys(object)) assert.ok(names.includes(key), 'Unknown plan field: ' + key);
 }
 
-function originRule(value) {
+export function originRule(value) {
   str(value);
   if (/^https:\/\/\*\.[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value)) return value;
   const origin = url(value).origin;
@@ -14,7 +14,7 @@ function originRule(value) {
   return origin;
 }
 
-function matchesOrigin(actual, rule) {
+export function matchesOrigin(actual, rule) {
   if (!rule.startsWith('https://*.')) return actual === rule;
   const suffix = rule.slice('https://*'.length);
   const host = new URL(actual);

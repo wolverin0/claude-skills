@@ -241,3 +241,53 @@ test('agent completion and screenshot review are bound to the run and shown in t
   await writeFile(file, JSON.stringify(roster));
   await assert.rejects(report(dir), /visual review/);
 });
+
+test('ignoreBlockedOrigins, buildProbeField, buildHeader and loadingShell reporting validate strictly', async (t) => {
+  const sameOriginConf = { ...raw, ignoreBlockedOrigins: ['http://localhost'] };
+  await assert.rejects(
+    (async () => {
+      const root = await mkdtemp(join(tmpdir(), 'qa-ignore-same-'));
+      t.after(() => rm(root, { recursive: true, force: true }));
+      const config = join(root, 'config.json');
+      await writeFile(config, JSON.stringify(sameOriginConf));
+      return init(config, join(root, 'run'));
+    })(),
+    /same-origin/,
+  );
+
+  const { buildProbe: _bp, buildId: _bi, ...noProbe } = raw;
+  for (const bad of [
+    { ...raw, buildProbe: '/app/b', buildId: '1', buildProbeField: '__proto__.polluted' },
+    { ...raw, buildProbe: '/app/b', buildId: '1', buildProbeField: 'a.constructor' },
+    { ...raw, buildProbe: '/app/b', buildId: '1', buildProbeField: 'ok', buildHeader: 'x-build' },
+    { ...noProbe, buildProbeField: 'status' },
+    { ...noProbe, buildHeader: 'x-build' },
+  ]) {
+    const root = await mkdtemp(join(tmpdir(), 'qa-probe-bad-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const config = join(root, 'config.json');
+    await writeFile(config, JSON.stringify(bad));
+    await assert.rejects(init(config, join(root, 'run')));
+  }
+
+  const root = await mkdtemp(join(tmpdir(), 'qa-ignore-ok-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const config = join(root, 'config.json');
+  await writeFile(
+    config,
+    JSON.stringify({
+      ...raw,
+      ignoreBlockedOrigins: ['https://*.ingest.us.sentry.io', 'https://telemetry.example.org'],
+    }),
+  );
+  const plan = await init(config, join(root, 'run'));
+  assert.equal(plan.ignoreBlockedOrigins.length, 2);
+  assert.equal(permits({ url: 'https://o123.ingest.us.sentry.io/api/1/envelope/', method: 'POST' }, plan, false, false), false);
+
+  const { dir, receipt, save } = await seeded(t);
+  receipt.pages[0].loadingShell = true;
+  await save(receipt);
+  const rep = await report(dir);
+  assert.equal(rep.advisory.some((a) => a.category === 'loading'), true);
+  assert.equal(rep.open.some((o) => o.includes('loading spinner')), true);
+});

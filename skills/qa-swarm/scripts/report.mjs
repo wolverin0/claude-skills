@@ -142,6 +142,10 @@ export async function report(dir) {
         const item = row.url ?? row.id;
         if (row.overflow)
           advisory.push({ lane: job.id, item, category: 'layout', observation: 'horizontal overflow' });
+        if (row.loadingShell) {
+          advisory.push({ lane: job.id, item, category: 'loading', observation: 'page remained on loading spinner' });
+          open.push(job.id + '/' + item + ': page remained on loading spinner');
+        }
         if (row.truncated || row.signals?.truncated || row.verifier?.signals?.truncated)
           open.push(job.id + '/' + item + ': evidence truncated');
         if (row.id)

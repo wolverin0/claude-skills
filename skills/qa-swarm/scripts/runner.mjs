@@ -8,6 +8,9 @@ import { actionableRoute } from './policy.mjs';
 import { browserContext, launch, severity, cleanURL, signalProblem } from './browser.mjs';
 import { snapshot } from './snapshot.mjs';
 
+const DEFAULT_LOADING_RE =
+  /^(?:loading|cargando|inicializando|initializing|please wait|esper[ae]|un momento)(?:[\s.\u2026a-zA-Z0-9áéíóúñÁÉÍÓÚÑ_-]{0,28})$/i;
+
 const messages = {
   'build-changed': 'The build ID changed.',
   'build-probe-failed': 'Build identity could not be read.',
@@ -84,10 +87,32 @@ async function checkBuild(context, plan, row, phase) {
     }
     build.httpStatus = response.status();
     if (!response.ok()) throw Error();
-    const { buildId } = await response.json();
-    if (typeof buildId !== 'string') throw Error();
-    build.observed = buildId === plan.buildId ? buildId : redact(buildId);
-    if (buildId === plan.buildId) return true;
+    let rawVal;
+    if (plan.buildHeader) {
+      rawVal = response.headers()[plan.buildHeader.toLowerCase()];
+      if (typeof rawVal !== 'string' || !rawVal.length) throw Error();
+    } else {
+      let cur = await response.json();
+      const field = plan.buildProbeField || 'buildId';
+      for (const part of field.split('.')) {
+        if (!cur || typeof cur !== 'object' || !Object.hasOwn(cur, part)) {
+          cur = undefined;
+          break;
+        }
+        cur = cur[part];
+      }
+      if (plan.buildProbeField) {
+        if (typeof cur === 'string') rawVal = cur;
+        else if ((typeof cur === 'number' && Number.isFinite(cur)) || typeof cur === 'boolean')
+          rawVal = String(cur);
+        if (typeof rawVal !== 'string' || !rawVal.length) throw Error();
+      } else {
+        if (typeof cur !== 'string') throw Error();
+        rawVal = cur;
+      }
+    }
+    build.observed = rawVal === plan.buildId ? rawVal : redact(rawVal);
+    if (rawVal === plan.buildId) return true;
     build.errorKind = 'build-changed';
   } catch {
     build.errorKind = 'build-probe-failed';
@@ -141,6 +166,31 @@ async function navigate(page, path, job, plan, row) {
     await page.waitForFunction(() => Boolean(document.body?.innerText.trim()), null, { timeout: 2500 });
   } catch {
     throw fault('blank-page');
+  }
+  const settleMs = plan.settleTimeoutMs ?? 4000;
+  if (!plan.readySelector && (settleMs > 0 || plan.readyTextNot)) {
+    const src = plan.readyTextNot || DEFAULT_LOADING_RE.source;
+    const stillLoading = await page.evaluate((reSrc) => {
+      const t = (document.body?.innerText || '').trim();
+      return Boolean(t) && new RegExp(reSrc, 'i').test(t);
+    }, src);
+    if (stillLoading) {
+      if (settleMs <= 0) row.loadingShell = true;
+      else {
+        try {
+          await page.waitForFunction(
+            (reSrc) => {
+              const t = (document.body?.innerText || '').trim();
+              return Boolean(t) && !new RegExp(reSrc, 'i').test(t);
+            },
+            src,
+            { timeout: settleMs },
+          );
+        } catch {
+          row.loadingShell = true;
+        }
+      }
+    }
   }
 }
 async function mobileMenu(page) {
