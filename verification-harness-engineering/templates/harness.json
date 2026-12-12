@@ -1,0 +1,62 @@
+{
+  "$schema_version": 1,
+  "project": "example-project",
+  "base_ref": "origin/main",
+  "locked_paths": [
+    ".harness/evals/**",
+    ".harness/scripts/**",
+    ".harness/harness.json",
+    ".ael/**",
+    "tests/holdout/**"
+  ],
+  "mutable_paths": [
+    "src/**",
+    "app/**",
+    "lib/**"
+  ],
+  "limits": {
+    "max_changed_files": 25,
+    "allow_skipped_tests": false,
+    "test_retries": 0,
+    "context_handoff_tokens": 200000
+  },
+  "gates": [
+    {
+      "id": "static",
+      "description": "Typecheck + linter + AST contract check",
+      "command": "npm run check",
+      "required": true,
+      "timeout_s": 180
+    },
+    {
+      "id": "unit",
+      "description": "Zero-skip, zero-retry unit & property tests",
+      "command": "npm test -- --bail",
+      "required": true,
+      "timeout_s": 300
+    },
+    {
+      "id": "tear",
+      "description": "Deterministic simulation & model-based tests (anomalyco/tear)",
+      "command": "npx tear test tests/tear/*.tear.ts --runs 200 --json",
+      "required": false,
+      "timeout_s": 300
+    },
+    {
+      "id": "journeys",
+      "description": "Real-app E2E journey verification from clean seed (no mocks)",
+      "command": "npx agent-e2e verify",
+      "required": false,
+      "timeout_s": 600
+    }
+  ],
+  "autoresearch": {
+    "branch_prefix": "autoresearch/",
+    "eval_command": ".harness/evals/bench.sh",
+    "runs_per_eval": 3,
+    "min_improvement_pct": 1.0,
+    "max_experiments_per_session": 12,
+    "experiment_timeout_s": 300,
+    "results_file": ".harness/artifacts/results.tsv"
+  }
+}

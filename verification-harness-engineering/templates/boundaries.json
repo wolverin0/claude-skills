@@ -1,0 +1,46 @@
+{
+  "$schema": "ael-boundary-contract/v1",
+  "project": "nereidas",
+  "boundaries": [
+    {
+      "id": "client-no-server-imports",
+      "description": "Frontend src/ must never import from whatsapp-bot/ or supabase/functions/",
+      "scope_glob": "src/**/*.{ts,tsx}",
+      "forbidden_import_patterns": [
+        "whatsapp-bot",
+        "supabase/functions"
+      ]
+    },
+    {
+      "id": "client-no-server-vite-secrets",
+      "description": "Frontend src/ must never reference server-only secret env keys via VITE_ prefix",
+      "scope_glob": "src/**/*.{ts,tsx}",
+      "forbidden_source_patterns": [
+        "VITE_SUPABASE_SERVICE_ROLE_KEY",
+        "VITE_MERCADOPAGO_ACCESS_TOKEN",
+        "VITE_WHATSAPP_ACCESS_TOKEN",
+        "VITE_WHATSAPP_VERIFY_TOKEN",
+        "VITE_DATABASE_CLEANUP_PASSWORD"
+      ]
+    },
+    {
+      "id": "role-hook-fail-closed",
+      "description": "useUserRole.ts must never default initial role state, fallback, or unconditionally return admin",
+      "scope_glob": "src/hooks/useUserRole.ts",
+      "forbidden_regex": [
+        "useState\\s*<\\s*UserRole\\s*>\\s*\\(\\s*['\"]admin['\"]\\s*\\)",
+        "(\\?\\?|\\|\\|)\\s*['\"]admin['\"]",
+        "return\\s+['\"]admin['\"]"
+      ]
+    },
+    {
+      "id": "no-hardcoded-dev-backdoors",
+      "description": "No hardcoded backdoor emails or fabricated user generator in src/services/ or src/hooks/",
+      "scope_glob": "src/{hooks,services}/**/*.{ts,tsx}",
+      "forbidden_source_patterns": [
+        "generateUserData",
+        "employee@nereidas.local"
+      ]
+    }
+  ]
+}
