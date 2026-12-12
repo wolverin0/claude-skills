@@ -1,13 +1,12 @@
 ---
 name: verification-harness-engineering
-description: "Use when building agent verification harnesses or ratchets."
-version: 2.0.0
-author: Jarvis
+description: "Use when building agent verification harnesses, locked anti-tampering gates, concurrent @anomaly/tear model tests, or Pareto autoresearch ratchets."
 license: MIT
 metadata:
-  hermes:
-    tags: [verification, harness, dark-factory, tear, dst, pbt, autoresearch, rsi, evals]
-    related_skills: [tdd-workflow, validation, skillopt-skill-training]
+  version: "2.0.0"
+  author: "Jarvis"
+  tags: [verification, harness, dark-factory, tear, dst, pbt, autoresearch, rsi, evals]
+  related_skills: [tdd-workflow, validation]
 ---
 
 # Verification Harness Engineering
